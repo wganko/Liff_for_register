@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>サーバー監視通知 登録</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+  <h2>サーバー監視通知 登録</h2>
+  <p id="status">LINE 情報を取得しています…</p>
+  <p id="user-info"></p>
+  <button id="register-btn" disabled>このアカウントを登録する</button>
+
+  <!-- LIFF SDK -->
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script>
+    // ★ ここを、さっき作った LIFF アプリの LIFF ID に書き換える
+    const LIFF_ID = '2008645458-q0gbEpM6';
+
+    // ★ GAS Web アプリの URL（いま監視で使っている exec URL）
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbw-bzoIfdcAVR2XIex0kEQMpBTB1hTvfsBDFlBgnBF6WwHA2anHk_1dLFSgWnPDwbUd/exec';
+
+    let profileCache = null;
+
+    async function initLiff() {
+      const statusEl = document.getElementById('status');
+      const userInfoEl = document.getElementById('user-info');
+      const btn = document.getElementById('register-btn');
+
+      try {
+        statusEl.textContent = 'LIFF を初期化しています…';
+
+        // LIFF 初期化
+        await liff.init({ liffId: LIFF_ID });
+
+        // 未ログインなら LINE ログインへ飛ばす
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+
+        // プロフィール取得
+        const profile = await liff.getProfile();
+        profileCache = profile;
+
+        statusEl.textContent = 'このアカウントで登録できます。';
+        userInfoEl.textContent = '表示名: ' + profile.displayName;
+
+        btn.disabled = false;
+        btn.addEventListener('click', sendRegisterRequest);
+
+      } catch (e) {
+        console.error(e);
+        statusEl.textContent = 'LIFF 初期化中にエラーが発生しました。あとでやり直してください。';
+      }
+    }
+
+    async function sendRegisterRequest() {
+      const statusEl = document.getElementById('status');
+      if (!profileCache) return;
+
+      statusEl.textContent = '登録しています…しばらくお待ちください。';
+
+      const payload = {
+        kind: 'liff_register',
+        userId: profileCache.userId,
+        displayName: profileCache.displayName
+      };
+
+      try {
+        await fetch(GAS_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        statusEl.textContent = '登録リクエストを送信しました。通知設定に反映されるまでお待ちください。';
+
+        // 必要なら LIFF 画面を閉じる
+        // liff.closeWindow();
+
+      } catch (e) {
+        console.error(e);
+        statusEl.textContent = '登録に失敗しました。時間をおいてやり直してください。';
+      }
+    }
+
+    // ページ読み込み時に実行
+    initLiff();
+  </script>
+</body>
+</html>
